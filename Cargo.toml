@@ -1,10 +1,19 @@
 [package]
 name = "saw_decision_maker"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
+
+[[bin]]
+name = "saw_decision_maker"
+path = "main.rs"
 
 [dependencies]
 axum = "0.7"
 tokio = { version = "1.0", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
