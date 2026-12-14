@@ -156,8 +156,12 @@
   }
 
   function scoreValue(alternativeId, criterionId) {
-    const value = Number(state.scores[alternativeId] && state.scores[alternativeId][criterionId]);
-    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+    const raw = state.scores[alternativeId] && state.scores[alternativeId][criterionId];
+    if (raw === null || raw === undefined || String(raw).trim() === "") return null;
+    const value = Number(raw);
+    const scaled = value * 1000;
+    return Number.isFinite(value) && value >= 1 && value <= 5 &&
+      Math.abs(scaled - Math.round(scaled)) < 1e-7 ? value : null;
   }
 
   function filledScoreCount() {
@@ -320,13 +324,13 @@
       '</small><em>' + (criterion.type === "benefit" ? "Benefit" : "Cost") + "</em></th>").join("");
     const rows = state.alternatives.map(alternative => '<tr><td class="matrix-alternative"><strong>' + escapeHtml(alternative.name || alternative.code) +
       '</strong><small>' + escapeHtml(alternative.code) + (alternative.ecosystem ? " · " + escapeHtml(alternative.ecosystem) : "") + "</small></td>" +
-      state.criteria.map(criterion => '<td><input class="field-input score-input" type="number" min="1" max="5" step="1" data-kind="score" data-alt="' + escapeHtml(alternative.id) +
+      state.criteria.map(criterion => '<td><input class="field-input score-input" type="number" min="1" max="5" step="0.001" data-kind="score" data-alt="' + escapeHtml(alternative.id) +
         '" data-criterion="' + escapeHtml(criterion.id) + '" value="' + escapeHtml(state.scores[alternative.id] && state.scores[alternative.id][criterion.id] || "") +
         '" placeholder="Nilai" aria-label="' + escapeHtml(alternative.name + ", " + criterion.name) + '"></td>').join("") + "</tr>").join("");
     const dataContent = state.alternatives.length && state.criteria.length ?
       '<div class="table-scroll matrix-scroll"><table class="data-table matrix-table"><thead><tr><th class="matrix-name">Alternatif</th>' + headers + "</tr></thead><tbody>" + rows + "</tbody></table></div>" :
       '<div class="empty-state"><h3>Data belum lengkap</h3><p>Tambahkan minimal satu alternatif dan satu kriteria sebelum mengisi penilaian.</p>' + makeLink("/alternatives", "Kelola data", "button button-dark") + "</div>";
-    return heading("DATA PENILAIAN / 04", "Penilaian alternatif", "Masukkan nilai setiap alternatif berdasarkan seluruh kriteria menggunakan skala 1 sampai 5.") +
+    return heading("DATA PENILAIAN / 04", "Penilaian alternatif", "Masukkan nilai setiap alternatif berdasarkan seluruh kriteria menggunakan skala 1 sampai 5, maksimal 3 angka di belakang koma.") +
       '<section class="surface-card"><div class="card-heading"><div><h2>Matriks keputusan</h2><p>Isi setiap sel dengan nilai yang sudah ditetapkan</p></div><span class="progress-count" id="score-count">' + filled + " / " + total + " terisi</span></div>" +
       dataContent + '<div class="matrix-footer"><div class="progress-track"><span id="score-progress" style="width:' + (total ? filled / total * 100 : 0) + '%"></span></div><span id="score-progress-label">' +
       (total ? Math.round(filled / total * 100) : 0) + "% lengkap</span></div></section>" +
@@ -364,7 +368,7 @@
       validationItem("Minimal satu kriteria", state.criteria.length > 0, state.criteria.length + " kriteria") +
       validationItem("Nama data terisi", namesValid, check.missingNames ? "Ada nama yang belum diisi" : "Nama alternatif dan kriteria tersedia") +
       validationItem("Total bobot lebih dari nol", check.validWeights, weightDetail) +
-      validationItem("Seluruh nilai berada pada skala 1 sampai 5", matrixReady, check.filled + " / " + check.totalCells + " nilai valid") +
+      validationItem("Seluruh nilai berada pada skala 1 sampai 5 (maks. 3 desimal)", matrixReady, check.filled + " / " + check.totalCells + " nilai valid") +
       '</div><div id="calculation-error"></div><button class="button button-dark button-wide" data-action="calculate" ' + (!check.valid || calculationBusy ? "disabled" : "") + '>' +
       (calculationBusy ? "Menghitung..." : "Jalankan perhitungan SAW") + "</button>" +
 
@@ -738,7 +742,7 @@
     const validation = calculationValidation();
     if (!validation.valid) {
       const area = document.getElementById("calculation-error");
-      if (area) area.innerHTML = '<div class="alert" role="alert">Periksa kembali data alternatif, kriteria, bobot, dan nilai penilaian. Semua nama harus diisi, total bobot harus valid, dan seluruh nilai harus berupa bilangan bulat 1 sampai 5.</div>';
+      if (area) area.innerHTML = '<div class="alert" role="alert">Periksa kembali data alternatif, kriteria, bobot, dan nilai penilaian. Semua nama harus diisi, total bobot harus valid, dan seluruh nilai harus berada pada skala 1 sampai 5 dengan maksimal 3 angka di belakang koma.</div>';
       return;
     }
     calculationBusy = true;
