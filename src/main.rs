@@ -233,9 +233,9 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
         for (alternative_index, count) in respondent_counts.iter().enumerate() {
             for (column, prior_mean) in prior_means.iter().enumerate() {
                 let observed_score = alternatives[alternative_index].scores[column];
-                calculation_scores[alternative_index][column] =
-                    (*count * observed_score + smoothing.prior_strength * *prior_mean)
-                        / (*count + smoothing.prior_strength);
+                calculation_scores[alternative_index][column] = (*count * observed_score
+                    + smoothing.prior_strength * *prior_mean)
+                    / (*count + smoothing.prior_strength);
             }
         }
 
@@ -498,6 +498,7 @@ mod tests {
                     respondent_count: None,
                 },
             ],
+            bayesian_smoothing: None,
         }
     }
 
