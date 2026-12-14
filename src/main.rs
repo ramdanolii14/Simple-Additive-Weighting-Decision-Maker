@@ -201,7 +201,9 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
             || smoothing.prior_strength.fract() != 0.0
             || !(1.0..=1_000_000.0).contains(&smoothing.prior_strength)
         {
-            return Err("Kekuatan prior harus berupa bilangan bulat antara 1 dan 1.000.000.".into());
+            return Err(
+                "Kekuatan prior harus berupa bilangan bulat antara 1 dan 1.000.000.".into(),
+            );
         }
 
         let respondent_counts: Vec<f64> = alternatives
