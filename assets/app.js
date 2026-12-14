@@ -32,6 +32,21 @@
     { id: "a7", code: "A7", name: "Spring Boot", ecosystem: "Java" }
   ];
 
+  function defaultBayesianSmoothing() {
+    return { enabled: false, priorStrength: 5, respondentCounts: {} };
+  }
+
+  function normalizeBayesianSmoothing(value) {
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      enabled: source.enabled === true,
+      priorStrength: source.priorStrength === undefined ? 5 : source.priorStrength,
+      respondentCounts: source.respondentCounts && typeof source.respondentCounts === "object"
+        ? source.respondentCounts
+        : {}
+    };
+  }
+
   function makeDefaultState() {
     const criteria = defaultCriteria.map(item => ({ ...item }));
     const alternatives = defaultAlternatives.map(item => ({ ...item }));
@@ -40,7 +55,10 @@
       scores[alt.id] = {};
       criteria.forEach(criterion => { scores[alt.id][criterion.id] = ""; });
     });
-    return { criteria, alternatives, scores, lastResult: null, requireWeight100: true };
+    return {
+      criteria, alternatives, scores, lastResult: null, requireWeight100: true,
+      bayesianSmoothing: defaultBayesianSmoothing()
+    };
   }
 
   function makeId(prefix) {
@@ -79,7 +97,8 @@
       alternatives,
       scores,
       lastResult: null,
-      requireWeight100: typeof parsed.requireWeight100 === "boolean" ? parsed.requireWeight100 : true
+      requireWeight100: typeof parsed.requireWeight100 === "boolean" ? parsed.requireWeight100 : true,
+      bayesianSmoothing: defaultBayesianSmoothing()
     };
   }
 
@@ -94,7 +113,8 @@
             alternatives: parsed.alternatives,
             scores: parsed.scores,
             lastResult: parsed.lastResult || null,
-            requireWeight100: typeof parsed.requireWeight100 === "boolean" ? parsed.requireWeight100 : true
+            requireWeight100: typeof parsed.requireWeight100 === "boolean" ? parsed.requireWeight100 : true,
+            bayesianSmoothing: normalizeBayesianSmoothing(parsed.bayesianSmoothing)
           };
         }
       }
@@ -177,11 +197,22 @@
       state.alternatives.some(alternative => !String(alternative.name || "").trim());
     const missingScores = state.alternatives.some(alternative =>
       state.criteria.some(criterion => scoreValue(alternative.id, criterion.id) === null));
+    const smoothing = state.bayesianSmoothing;
+    const priorStrength = Number(smoothing.priorStrength);
+    const validPriorStrength = Number.isSafeInteger(priorStrength) && priorStrength >= 1 && priorStrength <= 1000000;
+    const validRespondentCounts = state.alternatives.every(alternative => {
+      const rawCount = smoothing.respondentCounts[alternative.id];
+      const count = Number(rawCount);
+      return rawCount !== undefined && rawCount !== null && String(rawCount).trim() !== "" &&
+        Number.isSafeInteger(count) && count >= 1 && count <= 1000000000;
+    });
+    const smoothingValid = !smoothing.enabled || (validPriorStrength && validRespondentCounts);
     return {
-      valid: state.criteria.length > 0 && state.alternatives.length > 0 && validWeights && !missingNames && !missingScores,
+      valid: state.criteria.length > 0 && state.alternatives.length > 0 && validWeights && !missingNames && !missingScores && smoothingValid,
       validWeights,
       missingNames,
       missingScores,
+      smoothingValid,
       total,
       filled: filledScoreCount(),
       totalCells: state.criteria.length * state.alternatives.length
@@ -317,6 +348,29 @@
       pageAction("Lanjut ke penilaian <span aria-hidden=\"true\">→</span>", "/assessments");
   }
 
+  function bayesianSmoothingPanel() {
+    const config = state.bayesianSmoothing;
+    const respondentRows = state.alternatives.map(alternative =>
+      '<tr><td><strong>' + escapeHtml(alternative.name || alternative.code) + '</strong><small>' + escapeHtml(alternative.code) + '</small></td>' +
+      '<td><input class="field-input bayesian-number" type="number" min="1" max="1000000000" step="1" data-kind="bayesian-respondent-count" data-alt="' +
+      escapeHtml(alternative.id) + '" value="' + escapeHtml(config.respondentCounts[alternative.id] ?? "") +
+      '" placeholder="Jumlah responden" aria-label="Jumlah responden untuk ' + escapeHtml(alternative.name || alternative.code) + '"></td></tr>'
+    ).join("");
+
+    const settings = config.enabled
+      ? '<div class="bayesian-settings"><p class="muted-text">Masukkan jumlah responden yang menjadi dasar nilai setiap framework. Nilai dengan sampel kecil akan lebih ditarik ke rata-rata global per kriteria.</p>' +
+        '<div class="bayesian-input-grid"><label class="bayesian-field"><span>Kekuatan prior (m)</span><input class="field-input" type="number" min="1" max="1000000" step="1" data-kind="bayesian-prior-strength" value="' +
+        escapeHtml(config.priorStrength) + '"><small>Jumlah pseudo-responden untuk rata-rata global. Nilai awal: 5.</small></label></div>' +
+        '<div class="table-scroll"><table class="data-table bayesian-table"><thead><tr><th>Alternatif / framework</th><th>Jumlah responden</th></tr></thead><tbody>' +
+        (respondentRows || '<tr><td colspan="2">Tambahkan alternatif untuk mengisi jumlah responden.</td></tr>') + '</tbody></table></div>' +
+        '<p class="muted-text bayesian-note">Rata-rata global dihitung per kriteria dengan mempertimbangkan jumlah responden. Jumlah responden harus bilangan bulat minimal 1.</p></div>'
+      : '<p class="muted-text bayesian-off-note">Fitur ini tidak memengaruhi penilaian atau hasil SAW selama belum diaktifkan.</p>';
+
+    return '<section class="surface-card bayesian-card"><div class="card-heading"><div><h2>Bayesian smoothing</h2><p>Penyesuaian opsional untuk mengurangi pengaruh sampel penilaian yang terlalu kecil.</p></div><span class="subtle-tag">OPTIONAL METHOD</span></div>' +
+      '<label class="weight-policy bayesian-toggle"><input type="checkbox" data-kind="bayesian-enabled" ' + (config.enabled ? "checked" : "") +
+      '><span>Aktifkan Bayesian smoothing</span></label>' + settings + '</section>';
+  }
+
   function assessmentsPage() {
     const total = state.alternatives.length * state.criteria.length;
     const filled = filledScoreCount();
@@ -334,6 +388,7 @@
       '<section class="surface-card"><div class="card-heading"><div><h2>Matriks keputusan</h2><p>Isi setiap sel dengan nilai yang sudah ditetapkan</p></div><span class="progress-count" id="score-count">' + filled + " / " + total + " terisi</span></div>" +
       dataContent + '<div class="matrix-footer"><div class="progress-track"><span id="score-progress" style="width:' + (total ? filled / total * 100 : 0) + '%"></span></div><span id="score-progress-label">' +
       (total ? Math.round(filled / total * 100) : 0) + "% lengkap</span></div></section>" +
+      bayesianSmoothingPanel() +
       pageAction("Ke perhitungan SAW <span aria-hidden=\"true\">→</span>", "/calculation", true);
   }
 
@@ -369,10 +424,13 @@
       validationItem("Nama data terisi", namesValid, check.missingNames ? "Ada nama yang belum diisi" : "Nama alternatif dan kriteria tersedia") +
       validationItem("Total bobot lebih dari nol", check.validWeights, weightDetail) +
       validationItem("Seluruh nilai berada pada skala 1 sampai 5 (maks. 3 desimal)", matrixReady, check.filled + " / " + check.totalCells + " nilai valid") +
+      (state.bayesianSmoothing.enabled ? validationItem("Konfigurasi Bayesian smoothing", check.smoothingValid,
+        check.smoothingValid ? "Kekuatan prior dan jumlah responden sudah valid" : "Isi kekuatan prior dan jumlah responden setiap alternatif") : "") +
       '</div><div id="calculation-error"></div><button class="button button-dark button-wide" data-action="calculate" ' + (!check.valid || calculationBusy ? "disabled" : "") + '>' +
       (calculationBusy ? "Menghitung..." : "Jalankan perhitungan SAW") + "</button>" +
 
       '</section><section class="surface-card formula-section"><div class="card-heading"><div><h2>Rumus yang digunakan</h2><p>Normalisasi sesuai jenis kriteria</p></div></div>' +
+      (state.bayesianSmoothing.enabled ? '<div class="formula-row"><span class="formula-symbol">Bayesian</span><strong>x* = (n × x + m × μ) / (n + m)</strong></div>' : "") +
       '<div class="formula-row"><span class="formula-symbol">Benefit</span><strong>rᵢⱼ = xᵢⱼ / max(xⱼ)</strong></div>' +
       '<div class="formula-row"><span class="formula-symbol">Cost</span><strong>rᵢⱼ = min(xⱼ) / xᵢⱼ</strong></div>' +
       '<div class="formula-row formula-final"><span class="formula-symbol">Preferensi</span><strong>Vᵢ = Σ(wⱼ × rᵢⱼ)</strong></div>' +
@@ -381,6 +439,17 @@
       makeLink("/assessments", 'Ubah penilaian <span aria-hidden="true">→</span>', "text-link") + "</div>" +
       (state.criteria.length && state.alternatives.length ? '<div class="table-scroll matrix-scroll"><table class="data-table matrix-table"><thead><tr><th class="matrix-name">Alternatif</th>' + matrixHeaders +
         "</tr></thead><tbody>" + matrixRows + "</tbody></table></div>" : '<div class="empty-inline">Tambahkan alternatif dan kriteria sebelum membentuk matriks.</div>') + "</section>";
+  }
+
+  function bayesianResultsMarkup(smoothing) {
+    if (!smoothing) return "";
+    const priorRows = smoothing.prior_means.map(item =>
+      '<tr><td><strong>' + escapeHtml(item.name) + '</strong></td><td class="numeric-cell">' + Number(item.prior_mean).toFixed(6) + '</td></tr>'
+    ).join("");
+    return '<section class="surface-card bayesian-result-card"><div class="card-heading"><div><h2>Bayesian smoothing diterapkan</h2><p>Prior global per kriteria dan penyesuaian nilai sebelum normalisasi SAW.</p></div><span class="subtle-tag">PRIOR STRENGTH: ' +
+      escapeHtml(smoothing.prior_strength) + '</span></div><p class="muted-text">Nilai dengan jumlah responden lebih kecil lebih dekat ke rata-rata global. Nilai asli tetap tersedia pada matriks keputusan (X).</p>' +
+      '<div class="table-scroll"><table class="data-table"><thead><tr><th>Kriteria</th><th>Rata-rata prior (μ)</th></tr></thead><tbody>' + priorRows + '</tbody></table></div></section>' +
+      matrixTable("Matriks setelah Bayesian smoothing", "Nilai yang telah disesuaikan dan digunakan untuk normalisasi SAW.", smoothing.smoothed_matrix, state.criteria);
   }
 
   function resultsPage() {
@@ -413,6 +482,7 @@
       '<section class="surface-card chart-surface"><div class="card-heading"><div><h2>Bobot normalisasi</h2><p>Visualisasi proporsi setiap kriteria setelah bobot dinormalisasi terhadap jumlah bobot input.</p></div><span class="subtle-tag">WEIGHT DISTRIBUTION</span></div>' +
       pieMarkup("result-weight-chart", weightItems, "result-weight-center", "result-weight-readout", "result-weight-legend") + "</section>" +
       matrixTable("Matriks keputusan (X)", "Nilai awal setiap alternatif", result.decision_matrix, state.criteria) +
+      bayesianResultsMarkup(result.bayesian_smoothing) +
       matrixTable("Matriks normalisasi (R)", "Hasil normalisasi berdasarkan benefit dan cost", result.normalization_matrix, state.criteria) +
       matrixTable("Matriks terbobot", "Nilai normalisasi dikalikan bobot normalisasi", result.weighted_matrix, state.criteria) +
       '<div class="page-actions">' + makeLink("/assessments", "Ubah penilaian", "button button-outline") + makeLink("/calculation", "Hitung ulang", "button button-dark") + "</div>";
@@ -758,8 +828,15 @@
       alternatives: state.alternatives.map(alternative => ({
         id: alternative.id,
         name: String(alternative.name).trim(),
-        scores: state.criteria.map(criterion => Number(state.scores[alternative.id][criterion.id]))
-      }))
+        scores: state.criteria.map(criterion => Number(state.scores[alternative.id][criterion.id])),
+        respondent_count: state.bayesianSmoothing.enabled
+          ? Number(state.bayesianSmoothing.respondentCounts[alternative.id])
+          : null
+      })),
+      bayesian_smoothing: {
+        enabled: state.bayesianSmoothing.enabled,
+        prior_strength: Number(state.bayesianSmoothing.priorStrength)
+      }
     };
     try {
       const response = await fetch("/api/calculate", {
@@ -793,16 +870,22 @@
     if (!state.lastResult) return;
     const criteria = state.criteria;
     const criterionHeaders = criteria.map((criterion, index) => "C" + (index + 1) + " " + criterion.name);
+    const smoothing = state.lastResult.bayesian_smoothing;
+    const smoothedByAlternative = smoothing
+      ? new Map(smoothing.smoothed_matrix.map(row => [row.alternative_id, row.values]))
+      : null;
     const headers = [
       "Peringkat", "Alternatif",
       ...criterionHeaders,
+      ...(smoothing ? criterionHeaders.map(name => "Skor Bayesian " + name) : []),
       ...criterionHeaders.map(name => "Normalisasi " + name),
       ...criterionHeaders.map(name => "Nilai terbobot " + name),
       "Nilai preferensi"
     ];
     const rows = [headers, ...state.lastResult.results.map(item => {
       const raw = criteria.map(criterion => state.scores[item.alternative_id] && state.scores[item.alternative_id][criterion.id] || "");
-      return [item.rank, item.alternative_name, ...raw, ...item.normalized_scores, ...item.weighted_scores, item.final_score];
+      const smoothed = smoothing ? (smoothedByAlternative.get(item.alternative_id) || []) : [];
+      return [item.rank, item.alternative_name, ...raw, ...smoothed, ...item.normalized_scores, ...item.weighted_scores, item.final_score];
     })];
     const csv = "\uFEFF" + rows.map(row => row.map(csvQuote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
@@ -900,6 +983,16 @@
       persist();
       refreshScoreProgress();
     }
+    if (kind === "bayesian-prior-strength") {
+      state.bayesianSmoothing.priorStrength = target.value;
+      clearResult();
+      persist();
+    }
+    if (kind === "bayesian-respondent-count") {
+      state.bayesianSmoothing.respondentCounts[target.dataset.alt] = target.value;
+      clearResult();
+      persist();
+    }
   });
 
   root.addEventListener("change", event => {
@@ -915,6 +1008,12 @@
       state.requireWeight100 = target.checked;
       clearResult();
       persist();
+    }
+    if (target.dataset.kind === "bayesian-enabled") {
+      state.bayesianSmoothing.enabled = target.checked;
+      clearResult();
+      persist();
+      render();
     }
   });
 
