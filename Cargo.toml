@@ -3,10 +3,6 @@ name = "saw_decision_maker"
 version = "0.2.0"
 edition = "2021"
 
-[[bin]]
-name = "saw_decision_maker"
-path = "main.rs"
-
 [dependencies]
 axum = "0.7"
 tokio = { version = "1.0", features = ["full"] }
