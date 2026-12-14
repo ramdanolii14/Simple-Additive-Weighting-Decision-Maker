@@ -130,6 +130,19 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .text-danger{color:var(--red)!important}
 .weight-policy{display:flex;align-items:center;gap:9px;margin-top:15px;font-size:10px}
 .weight-policy input{accent-color:#18181b}
+.bayesian-toggle{margin-top:0;font-weight:700}
+.bayesian-off-note{margin:12px 0 0}
+.bayesian-settings{margin-top:14px;padding:15px;border:1px solid var(--line);border-radius:6px;background:#fafafa}
+.bayesian-settings>p:first-child{margin:0 0 14px}
+.bayesian-input-grid{display:grid;grid-template-columns:minmax(190px,280px);gap:12px;margin-bottom:15px}
+.bayesian-field{display:flex;flex-direction:column;gap:6px;font-size:10px;font-weight:700}
+.bayesian-field small{color:var(--muted);font-size:9px;font-weight:400}
+.bayesian-number{max-width:220px;text-align:right;font-family:monospace}
+.bayesian-table td:first-child strong,.bayesian-table td:first-child small{display:block}
+.bayesian-table td:first-child small{color:var(--muted);font-size:9px}
+.bayesian-table td:last-child{width:240px}
+.bayesian-note{margin:12px 0 0}
+.bayesian-result-card{border-color:#d4d4d8}
 .formula-card{padding:18px;border:1px solid var(--line);border-radius:8px;background:#fafafa}
 .formula-card h3{margin:0;font:17px Georgia,serif}
 .formula-card p:last-child{color:var(--muted);font-size:10px}
@@ -224,6 +237,6 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .pie-fallback-hole span{color:var(--muted);font-size:9px}
 @media(max-width:1100px){.sidebar{width:220px}.main-area{margin-left:220px}.main-content{padding-right:24px;padding-left:24px}.topbar{padding:0 24px}.stats-grid,.workflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.weight-chart-layout{grid-template-columns:1fr;gap:10px}.pie-chart-wrap{min-height:245px}.ranking-chart-layout{grid-template-columns:1fr}.ranking-chart-readout{display:grid;grid-template-columns:auto 1fr auto;align-items:center}.ranking-chart-readout>span{grid-column:1/-1}.ranking-chart-readout>small{grid-column:1/-1}}
-@media(max-width:760px){.sidebar{position:relative;width:100%;padding:12px}.brand-lockup{padding:0 3px 12px}.brand-mark{width:36px;height:36px;flex-basis:36px}.nav-label,.sidebar-footer{display:none}.side-nav{display:flex;gap:5px;overflow-x:auto}.nav-link{min-height:34px;flex:0 0 auto;gap:6px;padding:0 9px;font-size:10px}.nav-number{width:auto}.active-indicator{display:none}.main-area{margin:0}.topbar{position:relative;min-height:48px;padding:0 15px}.main-content{padding:25px 15px 32px}.site-footer{padding:13px 15px;font-size:9px}.page-heading{align-items:flex-start;flex-direction:column;gap:13px}.heading-action,.heading-action .button{width:100%}.hero-panel{align-items:flex-start;flex-direction:column;padding:24px 20px}.hero-panel:after{right:-100px;top:auto;bottom:-150px}.hero-formula{width:100%;min-width:0}.stats-grid{gap:8px}.stat-card{min-height:102px;padding:12px}.workflow-grid{gap:8px}.workflow-card{min-height:165px;padding:13px}.surface-card{padding:15px}.weight-row{grid-template-columns:1fr 105px;gap:11px}.weight-share{grid-column:1/-1}.weight-total{justify-content:space-between;gap:15px}.calculation-layout{grid-template-columns:1fr}.winner-panel{align-items:flex-start;flex-direction:column;padding:19px}.winner-value{align-items:flex-start}.info-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.bayesian-input-grid{grid-template-columns:1fr}.bayesian-table td:last-child{min-width:180px}.sidebar{position:relative;width:100%;padding:12px}.brand-lockup{padding:0 3px 12px}.brand-mark{width:36px;height:36px;flex-basis:36px}.nav-label,.sidebar-footer{display:none}.side-nav{display:flex;gap:5px;overflow-x:auto}.nav-link{min-height:34px;flex:0 0 auto;gap:6px;padding:0 9px;font-size:10px}.nav-number{width:auto}.active-indicator{display:none}.main-area{margin:0}.topbar{position:relative;min-height:48px;padding:0 15px}.main-content{padding:25px 15px 32px}.site-footer{padding:13px 15px;font-size:9px}.page-heading{align-items:flex-start;flex-direction:column;gap:13px}.heading-action,.heading-action .button{width:100%}.hero-panel{align-items:flex-start;flex-direction:column;padding:24px 20px}.hero-panel:after{right:-100px;top:auto;bottom:-150px}.hero-formula{width:100%;min-width:0}.stats-grid{gap:8px}.stat-card{min-height:102px;padding:12px}.workflow-grid{gap:8px}.workflow-card{min-height:165px;padding:13px}.surface-card{padding:15px}.weight-row{grid-template-columns:1fr 105px;gap:11px}.weight-share{grid-column:1/-1}.weight-total{justify-content:space-between;gap:15px}.calculation-layout{grid-template-columns:1fr}.winner-panel{align-items:flex-start;flex-direction:column;padding:19px}.winner-value{align-items:flex-start}.info-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.pie-legend{grid-template-columns:1fr}.ranking-chart-readout{grid-template-columns:1fr auto}.ranking-chart-readout>strong{grid-column:1}.ranking-chart-readout>b{grid-column:2;grid-row:2}.ranking-chart-readout>small{grid-column:1/-1}}
 @media(max-width:420px){.workflow-grid{grid-template-columns:1fr}.workflow-card{min-height:145px}.page-actions{align-items:flex-start;flex-direction:column}.page-actions .button{width:100%}.site-footer{flex-direction:column;gap:3px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-fallback-row{grid-template-columns:90px 1fr 54px}}
