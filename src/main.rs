@@ -411,7 +411,9 @@ mod tests {
     fn rejects_scores_with_more_than_three_decimal_places() {
         let mut request = sample_request();
         request.alternatives[0].scores[0] = 2.1234;
-        assert!(calculate_saw(request).unwrap_err().contains("maksimal 3 angka"));
+        assert!(calculate_saw(request)
+            .unwrap_err()
+            .contains("maksimal 3 angka"));
     }
 
     #[test]
