@@ -10,7 +10,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .app-frame{min-height:100vh}
 .sidebar{position:fixed;inset:0 auto 0 0;z-index:5;display:flex;width:250px;flex-direction:column;padding:24px 17px;color:#fafafa;background:#18181b}
 .brand-lockup{display:flex;align-items:center;gap:11px;padding:0 8px 28px}
-.brand-mark{display:grid;width:42px;height:42px;flex:0 0 42px;place-items:center;border:1px solid #52525b;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.02em}
+
 .brand-text{display:flex;flex-direction:column}
 .brand-text strong{font-size:13px}
 .brand-text small{color:#a1a1aa;font-size:10px}
@@ -21,8 +21,8 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .nav-link.active{border-color:#3f3f46}
 .nav-number{width:21px;color:#71717a;font:10px monospace}
 .active-indicator{position:absolute;right:10px;width:5px;height:5px;border-radius:50%;background:#fff}
-.sidebar-footer{display:flex;gap:8px;align-items:center;margin-top:auto;padding:15px 9px 3px;border-top:1px solid #3f3f46;color:#a1a1aa;font-size:10px}
-.status-dot{width:6px;height:6px;border-radius:50%;background:#a1a1aa}
+
+
 .main-area{display:flex;min-height:100vh;flex-direction:column;margin-left:250px}
 .topbar{position:sticky;z-index:4;top:0;display:flex;min-height:60px;align-items:center;justify-content:space-between;padding:0 36px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.94);backdrop-filter:blur(12px)}
 .breadcrumb{color:#52525b;font-size:11px;font-weight:600}
@@ -97,7 +97,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .code-input{min-width:60px;max-width:82px;font-family:monospace}
 .criteria-table td:nth-child(2){min-width:190px}
 .criteria-table td:nth-child(3){min-width:260px}
-.page-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.page-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.page-actions-end{justify-content:flex-end}
 .muted-text{color:var(--muted);font-size:10px}
 .loading-state,.empty-inline{padding:26px;text-align:center;color:var(--muted);font-size:11px}
 .empty-state{padding:32px;text-align:center}
@@ -158,7 +158,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .formula-symbol,.formula-explanation{color:var(--muted);font-size:10px}
 .formula-final{border:0}
 .formula-explanation{padding:12px;background:#fafafa}
-.saved-result-line{color:var(--muted);font-size:9px;text-align:center}
+
 .winner-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:15px;padding:24px 28px;border-radius:9px;color:#fff;background:#18181b}
 .winner-left h2{margin:0;font-size:27px}
 .winner-left p:last-child,.winner-value span{color:#a1a1aa;font-size:10px}

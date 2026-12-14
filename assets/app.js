@@ -142,7 +142,7 @@
   }
 
   function pageAction(text, href, note, dark = false) {
-    return '<div class="page-actions"><span class="muted-text">' + note + '</span>' +
+    return '<div class="page-actions page-actions-end">' +
       makeLink(href, text + ' <span aria-hidden="true">→</span>', "button " + (dark ? "button-dark" : "button-outline")) +
       "</div>";
   }
@@ -194,12 +194,12 @@
         (selected ? '<span class="active-indicator"></span>' : "") + "</a>";
     }).join("");
     root.innerHTML = '<div class="app-frame"><aside class="sidebar">' +
-      '<a href="/" data-link class="brand-lockup"><span class="brand-mark">SAW</span><span class="brand-text"><strong>Decision Maker</strong><small>Simple Additive Weighting</small></span></a>' +
+      '<a href="/" data-link class="brand-lockup"><span class="brand-text"><strong>Decision Maker</strong><small>Simple Additive Weighting</small></span></a>' +
       '<div class="nav-label">WORKSPACE</div><nav class="side-nav" aria-label="Navigasi utama">' + nav + "</nav>" +
-      '<div class="sidebar-footer"><span class="status-dot"></span><span>Workspace tersimpan lokal</span></div></aside>' +
+      '</aside>' +
       '<main class="main-area"><header class="topbar"><div class="breadcrumb">SPK <span>/</span> ' + (active ? active.label : "Workspace") + '</div>' +
       '<button class="button button-quiet button-small" data-action="reset">Reset workspace</button></header>' +
-      '<div class="main-content">' + content + '</div><footer class="site-footer"><span>Simple Additive Weighting Decision Maker</span><span>Data tersimpan pada browser ini</span></footer></main></div>';
+      '<div class="main-content">' + content + '</div><footer class="site-footer"><span>Simple Additive Weighting Decision Maker</span></footer></main></div>';
   }
 
   function dashboardPage() {
@@ -243,7 +243,7 @@
     return heading("DATA MASTER / 01", "Alternatif", "Kelola pilihan yang akan dievaluasi. Nama, kode, dan ekosistem setiap alternatif dapat diubah.",
       '<button class="button button-dark" data-action="add-alternative">+ Tambah alternatif</button>') +
       '<section class="surface-card"><div class="card-heading"><div><h2>Daftar alternatif</h2><p>' + state.alternatives.length + ' alternatif terdaftar</p></div><span class="subtle-tag">DATA MASTER</span></div>' + table + "</section>" +
-      pageAction("Lanjut ke kriteria <span aria-hidden=\"true\">→</span>", "/criteria", "Perubahan tersimpan otomatis pada browser.");
+      pageAction("Lanjut ke kriteria <span aria-hidden=\"true\">→</span>", "/criteria");
   }
 
   function criteriaPage() {
@@ -261,7 +261,7 @@
       '<section class="surface-card"><div class="card-heading"><div><h2>Daftar kriteria</h2><p>' + state.criteria.length + ' kriteria digunakan dalam matriks keputusan</p></div><span class="subtle-tag">ATRIBUT PENILAIAN</span></div>' + table + "</section>" +
       '<div class="info-grid"><div class="info-card"><span class="type-badge benefit">BENEFIT</span><h3>Nilai lebih tinggi lebih baik</h3><p>Normalisasi menggunakan nilai alternatif dibagi nilai maksimum pada kriteria.</p></div>' +
       '<div class="info-card"><span class="type-badge cost">COST</span><h3>Nilai lebih rendah lebih baik</h3><p>Normalisasi menggunakan nilai minimum pada kriteria dibagi nilai alternatif.</p></div></div>' +
-      pageAction("Atur bobot <span aria-hidden=\"true\">→</span>", "/weights", "Bobot setiap kriteria dikelola pada halaman Bobot.");
+      pageAction("Atur bobot <span aria-hidden=\"true\">→</span>", "/weights");
   }
 
   function pieMarkup(chartId, items, centerId, readoutId, legendId) {
@@ -310,7 +310,7 @@
       '<section class="surface-card chart-surface"><div class="card-heading"><div><h2>Visualisasi persentase bobot</h2><p>Distribusi setiap kriteria dari total bobot, diperbarui langsung saat nilai berubah.</p></div><span class="subtle-tag">LIVE DISTRIBUTION</span></div>' +
       pieMarkup("weight-chart", criteriaItems, "weight-center", "weight-readout", "weight-legend") + "</section>" +
       '<div class="formula-card"><div><p class="eyebrow">NORMALISASI BOBOT</p><h3>wj = bobot kriteria / total seluruh bobot</h3><p>Bobot akan diubah menjadi proporsi dengan total 1. Matikan validasi total 100 untuk menggunakan skala bobot relatif lainnya.</p></div></div>' +
-      pageAction("Lanjut ke penilaian <span aria-hidden=\"true\">→</span>", "/assessments", "Bobot nol diperbolehkan, tetapi total seluruh bobot harus lebih dari nol.");
+      pageAction("Lanjut ke penilaian <span aria-hidden=\"true\">→</span>", "/assessments");
   }
 
   function assessmentsPage() {
@@ -330,7 +330,7 @@
       '<section class="surface-card"><div class="card-heading"><div><h2>Matriks keputusan</h2><p>Isi setiap sel dengan nilai yang sudah ditetapkan</p></div><span class="progress-count" id="score-count">' + filled + " / " + total + " terisi</span></div>" +
       dataContent + '<div class="matrix-footer"><div class="progress-track"><span id="score-progress" style="width:' + (total ? filled / total * 100 : 0) + '%"></span></div><span id="score-progress-label">' +
       (total ? Math.round(filled / total * 100) : 0) + "% lengkap</span></div></section>" +
-      pageAction("Ke perhitungan SAW <span aria-hidden=\"true\">→</span>", "/calculation", "Nilai penilaian tersimpan otomatis saat diubah.", true);
+      pageAction("Ke perhitungan SAW <span aria-hidden=\"true\">→</span>", "/calculation", true);
   }
 
   function validationItem(label, valid, detail) {
@@ -367,7 +367,7 @@
       validationItem("Seluruh nilai berada pada skala 1 sampai 5", matrixReady, check.filled + " / " + check.totalCells + " nilai valid") +
       '</div><div id="calculation-error"></div><button class="button button-dark button-wide" data-action="calculate" ' + (!check.valid || calculationBusy ? "disabled" : "") + '>' +
       (calculationBusy ? "Menghitung..." : "Jalankan perhitungan SAW") + "</button>" +
-      (state.lastResult ? '<p class="saved-result-line">Hasil perhitungan sebelumnya tersedia. Perubahan pada data akan menghapus hasil tersebut.</p>' : "") +
+
       '</section><section class="surface-card formula-section"><div class="card-heading"><div><h2>Rumus yang digunakan</h2><p>Normalisasi sesuai jenis kriteria</p></div></div>' +
       '<div class="formula-row"><span class="formula-symbol">Benefit</span><strong>rᵢⱼ = xᵢⱼ / max(xⱼ)</strong></div>' +
       '<div class="formula-row"><span class="formula-symbol">Cost</span><strong>rᵢⱼ = min(xⱼ) / xᵢⱼ</strong></div>' +
