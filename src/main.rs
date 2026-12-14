@@ -85,6 +85,11 @@ fn rounded(value: f64) -> f64 {
     (value * 100_000_000.0).round() / 100_000_000.0
 }
 
+fn has_max_three_decimal_places(value: f64) -> bool {
+    let scaled = value * 1_000.0;
+    (scaled - scaled.round()).abs() < 1e-7
+}
+
 fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
     let criteria = &payload.criteria;
     let alternatives = &payload.alternatives;
@@ -142,9 +147,12 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
             ));
         }
         for (criterion, value) in criteria.iter().zip(&alternative.scores) {
-            if !value.is_finite() || value.fract() != 0.0 || !(1.0..=5.0).contains(value) {
+            if !value.is_finite()
+                || !(1.0..=5.0).contains(value)
+                || !has_max_three_decimal_places(*value)
+            {
                 return Err(format!(
-                    "Nilai {} pada kriteria {} harus berupa bilangan bulat dari 1 sampai 5.",
+                    "Nilai {} pada kriteria {} harus berada pada skala 1 sampai 5 dengan maksimal 3 angka di belakang koma.",
                     alternative.name, criterion.name
                 ));
             }
@@ -391,10 +399,19 @@ mod tests {
     }
 
     #[test]
-    fn rejects_scores_outside_integer_scale() {
+    fn accepts_scores_with_up_to_three_decimal_places() {
         let mut request = sample_request();
-        request.alternatives[0].scores[0] = 2.5;
-        assert!(calculate_saw(request).unwrap_err().contains("1 sampai 5"));
+        request.alternatives[0].scores = vec![3.125, 4.001];
+
+        let result = calculate_saw(request).unwrap();
+        assert_eq!(result.decision_matrix[0].values, vec![3.125, 4.001]);
+    }
+
+    #[test]
+    fn rejects_scores_with_more_than_three_decimal_places() {
+        let mut request = sample_request();
+        request.alternatives[0].scores[0] = 2.1234;
+        assert!(calculate_saw(request).unwrap_err().contains("maksimal 3 angka"));
     }
 
     #[test]
