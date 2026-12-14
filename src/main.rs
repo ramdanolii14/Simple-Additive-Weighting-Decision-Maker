@@ -26,12 +26,22 @@ struct AlternativeInput {
     id: String,
     name: String,
     scores: Vec<f64>,
+    #[serde(default)]
+    respondent_count: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BayesianSmoothingInput {
+    enabled: bool,
+    prior_strength: f64,
 }
 
 #[derive(Debug, Deserialize)]
 struct SawRequest {
     criteria: Vec<CriterionInput>,
     alternatives: Vec<AlternativeInput>,
+    #[serde(default)]
+    bayesian_smoothing: Option<BayesianSmoothingInput>,
 }
 
 #[derive(Debug, Serialize)]
@@ -72,6 +82,20 @@ struct RankedResult {
 }
 
 #[derive(Debug, Serialize)]
+struct CriterionPrior {
+    criterion_id: String,
+    name: String,
+    prior_mean: f64,
+}
+
+#[derive(Debug, Serialize)]
+struct BayesianSmoothingResult {
+    prior_strength: f64,
+    prior_means: Vec<CriterionPrior>,
+    smoothed_matrix: Vec<MatrixRow>,
+}
+
+#[derive(Debug, Serialize)]
 struct SawResponse {
     normalized_weights: Vec<WeightResult>,
     criteria_ranges: Vec<CriterionRange>,
@@ -79,6 +103,7 @@ struct SawResponse {
     normalization_matrix: Vec<MatrixRow>,
     weighted_matrix: Vec<MatrixRow>,
     results: Vec<RankedResult>,
+    bayesian_smoothing: Option<BayesianSmoothingResult>,
 }
 
 fn rounded(value: f64) -> f64 {
@@ -159,6 +184,91 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
         }
     }
 
+    // Keep raw assessments intact. Bayesian smoothing is an optional preprocessing
+    // step applied only to the matrix used by SAW normalization.
+    let mut calculation_scores: Vec<Vec<f64>> = alternatives
+        .iter()
+        .map(|alternative| alternative.scores.clone())
+        .collect();
+    let mut bayesian_smoothing_result = None;
+
+    if let Some(smoothing) = payload
+        .bayesian_smoothing
+        .as_ref()
+        .filter(|config| config.enabled)
+    {
+        if !smoothing.prior_strength.is_finite()
+            || smoothing.prior_strength.fract() != 0.0
+            || !(1.0..=1_000_000.0).contains(&smoothing.prior_strength)
+        {
+            return Err("Kekuatan prior harus berupa bilangan bulat antara 1 dan 1.000.000.".into());
+        }
+
+        let respondent_counts: Vec<f64> = alternatives
+            .iter()
+            .map(|alternative| match alternative.respondent_count {
+                Some(count) if (1..=1_000_000_000).contains(&count) => Ok(count as f64),
+                _ => Err(format!(
+                    "Jumlah responden untuk {} harus berupa bilangan bulat antara 1 dan 1.000.000.000.",
+                    alternative.name
+                )),
+            })
+            .collect::<Result<_, _>>()?;
+        let total_respondents: f64 = respondent_counts.iter().sum();
+        if !total_respondents.is_finite() || total_respondents <= 0.0 {
+            return Err("Total responden tidak valid untuk Bayesian smoothing.".into());
+        }
+
+        let prior_means: Vec<f64> = (0..criteria.len())
+            .map(|column| {
+                alternatives
+                    .iter()
+                    .zip(&respondent_counts)
+                    .map(|(alternative, count)| alternative.scores[column] * count)
+                    .sum::<f64>()
+                    / total_respondents
+            })
+            .collect();
+
+        for (alternative_index, count) in respondent_counts.iter().enumerate() {
+            for (column, prior_mean) in prior_means.iter().enumerate() {
+                let observed_score = alternatives[alternative_index].scores[column];
+                calculation_scores[alternative_index][column] =
+                    (*count * observed_score + smoothing.prior_strength * *prior_mean)
+                        / (*count + smoothing.prior_strength);
+            }
+        }
+
+        let prior_results = criteria
+            .iter()
+            .zip(&prior_means)
+            .map(|(criterion, prior_mean)| CriterionPrior {
+                criterion_id: criterion.id.clone(),
+                name: criterion.name.clone(),
+                prior_mean: rounded(*prior_mean),
+            })
+            .collect();
+        let smoothed_matrix = alternatives
+            .iter()
+            .enumerate()
+            .map(|(index, alternative)| MatrixRow {
+                alternative_id: alternative.id.clone(),
+                name: alternative.name.clone(),
+                values: calculation_scores[index]
+                    .iter()
+                    .copied()
+                    .map(rounded)
+                    .collect(),
+            })
+            .collect();
+
+        bayesian_smoothing_result = Some(BayesianSmoothingResult {
+            prior_strength: smoothing.prior_strength,
+            prior_means: prior_results,
+            smoothed_matrix,
+        });
+    }
+
     let total_weight: f64 = criteria.iter().map(|item| item.weight).sum();
     if !total_weight.is_finite() || total_weight <= 0.0 {
         return Err("Total bobot harus lebih besar dari 0.".into());
@@ -173,7 +283,8 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
         .map(|column| {
             alternatives
                 .iter()
-                .map(|alternative| alternative.scores[column])
+                .enumerate()
+                .map(|(index, _alternative)| calculation_scores[index][column])
                 .fold(f64::INFINITY, f64::min)
         })
         .collect();
@@ -182,7 +293,8 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
         .map(|column| {
             alternatives
                 .iter()
-                .map(|alternative| alternative.scores[column])
+                .enumerate()
+                .map(|(index, _alternative)| calculation_scores[index][column])
                 .fold(f64::NEG_INFINITY, f64::max)
         })
         .collect();
@@ -192,13 +304,13 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
     let mut weighted_matrix = Vec::with_capacity(alternatives.len());
     let mut ranking = Vec::with_capacity(alternatives.len());
 
-    for alternative in alternatives {
+    for (alternative_index, alternative) in alternatives.iter().enumerate() {
         let mut normalized = Vec::with_capacity(criteria.len());
         let mut weighted = Vec::with_capacity(criteria.len());
         let mut preference_raw = 0.0;
 
         for (column, criterion) in criteria.iter().enumerate() {
-            let value = alternative.scores[column];
+            let value = calculation_scores[alternative_index][column];
             let normalized_value = if criterion.criterion_type == "cost" {
                 minimums[column] / value
             } else {
@@ -280,6 +392,7 @@ fn calculate_saw(payload: SawRequest) -> Result<SawResponse, String> {
         normalization_matrix,
         weighted_matrix,
         results,
+        bayesian_smoothing: bayesian_smoothing_result,
     })
 }
 
@@ -376,11 +489,13 @@ mod tests {
                     id: "a1".into(),
                     name: "Option A".into(),
                     scores: vec![3.0, 4.0],
+                    respondent_count: None,
                 },
                 AlternativeInput {
                     id: "a2".into(),
                     name: "Option B".into(),
                     scores: vec![5.0, 2.0],
+                    respondent_count: None,
                 },
             ],
         }
@@ -396,6 +511,79 @@ mod tests {
         assert!((result.results[0].final_score - 1.0).abs() < 1e-8);
         assert_eq!(result.weighted_matrix.len(), 2);
         assert_eq!(result.decision_matrix.len(), 2);
+    }
+
+    #[test]
+    fn bayesian_smoothing_shrinks_low_sample_scores_toward_weighted_prior() {
+        let mut request = sample_request();
+        request.bayesian_smoothing = Some(BayesianSmoothingInput {
+            enabled: true,
+            prior_strength: 5.0,
+        });
+        request.alternatives[0].respondent_count = Some(2);
+        request.alternatives[1].respondent_count = Some(8);
+
+        let result = calculate_saw(request).unwrap();
+        let smoothing = result.bayesian_smoothing.unwrap();
+
+        // Weighted prior for Quality: (2 * 3 + 8 * 5) / 10 = 4.6.
+        assert!((smoothing.prior_means[0].prior_mean - 4.6).abs() < 1e-8);
+        assert!((smoothing.smoothed_matrix[0].values[0] - (29.0 / 7.0)).abs() < 1e-8);
+        assert!((smoothing.smoothed_matrix[1].values[0] - (63.0 / 13.0)).abs() < 1e-8);
+        assert_eq!(result.decision_matrix[0].values, vec![3.0, 4.0]);
+    }
+
+    #[test]
+    fn bayesian_smoothing_is_disabled_without_changing_the_existing_matrix() {
+        let mut request = sample_request();
+        request.bayesian_smoothing = Some(BayesianSmoothingInput {
+            enabled: false,
+            prior_strength: 5.0,
+        });
+
+        let result = calculate_saw(request).unwrap();
+        assert!(result.bayesian_smoothing.is_none());
+        assert_eq!(result.decision_matrix[0].values, vec![3.0, 4.0]);
+        assert!((result.normalization_matrix[0].values[0] - 0.6).abs() < 1e-8);
+    }
+
+    #[test]
+    fn bayesian_smoothing_requires_a_respondent_count_for_each_alternative() {
+        let mut request = sample_request();
+        request.bayesian_smoothing = Some(BayesianSmoothingInput {
+            enabled: true,
+            prior_strength: 5.0,
+        });
+        request.alternatives[0].respondent_count = Some(4);
+
+        assert!(calculate_saw(request)
+            .unwrap_err()
+            .contains("Jumlah responden"));
+    }
+
+    #[test]
+    fn bayesian_smoothing_rejects_zero_respondents_and_invalid_prior_strength() {
+        let mut request = sample_request();
+        request.bayesian_smoothing = Some(BayesianSmoothingInput {
+            enabled: true,
+            prior_strength: 0.0,
+        });
+        request.alternatives[0].respondent_count = Some(0);
+        request.alternatives[1].respondent_count = Some(5);
+        assert!(calculate_saw(request)
+            .unwrap_err()
+            .contains("Kekuatan prior"));
+
+        let mut request = sample_request();
+        request.bayesian_smoothing = Some(BayesianSmoothingInput {
+            enabled: true,
+            prior_strength: 5.0,
+        });
+        request.alternatives[0].respondent_count = Some(0);
+        request.alternatives[1].respondent_count = Some(5);
+        assert!(calculate_saw(request)
+            .unwrap_err()
+            .contains("Jumlah responden"));
     }
 
     #[test]
