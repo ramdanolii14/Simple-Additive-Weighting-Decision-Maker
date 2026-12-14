@@ -16,6 +16,8 @@ jobs:
           components: rustfmt
       - name: Check formatting
         run: cargo fmt --check
+      - name: Check browser JavaScript syntax
+        run: node --check assets/app.js
       - name: Run unit tests
         run: cargo test --all-targets
       - name: Check release build
